@@ -2,7 +2,7 @@
 
 A responsive, single-page corporate website built with semantic HTML, CSS, and vanilla JavaScript. The sections provide the requested Home, About Us, What We Do, Why Choose Us, Our Clients, and Contact experiences.
 
-The services section presents one detailed service at a time in an auto-advancing carousel, with direct service selectors, previous/next controls, and touch-swipe support. Rotation pauses for reduced-motion preferences, while the carousel is hovered or focused, and after manual navigation.
+The services section presents one detailed service at a time in a five-second auto-advancing carousel, with direct service selectors, previous/next controls, and touch-swipe support. Rotation pauses while a mouse pointer is over the carousel or the visitor explicitly presses pause. Selecting or swiping to another service does not disable auto-advance.
 
 ## Run locally
 

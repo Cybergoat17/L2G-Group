@@ -74,11 +74,11 @@ const previousServiceButton = serviceCarousel.querySelector(".service-previous")
 const nextServiceButton = serviceCarousel.querySelector(".service-next");
 const rotationButton = serviceCarousel.querySelector(".service-rotation");
 const serviceViewport = serviceCarousel.querySelector(".service-viewport");
-const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let activeService = 0;
 let serviceTimer;
 let serviceCarouselVisible = false;
-let serviceRotationPaused = prefersReducedMotion.matches;
+let serviceRotationPaused = false;
+let servicePointerOver = false;
 let touchStartX = null;
 
 function updateServiceRotationButton() {
@@ -90,11 +90,9 @@ function updateServiceRotationButton() {
   rotationButton.querySelector("span").textContent = serviceRotationPaused ? "▶" : "Ⅱ";
   serviceAutoStatus.textContent = serviceRotationPaused
     ? "PAUSED"
-    : serviceCarousel.matches(":hover")
+    : servicePointerOver
       ? "PAUSED · HOVER"
-      : serviceCarousel.contains(document.activeElement)
-        ? "PAUSED · FOCUS"
-        : "AUTO · 5 SEC";
+      : "AUTO · 5 SEC";
 }
 
 function scheduleServiceAdvance() {
@@ -104,8 +102,7 @@ function scheduleServiceAdvance() {
     serviceRotationPaused ||
     !serviceCarouselVisible ||
     document.hidden ||
-    serviceCarousel.matches(":hover") ||
-    serviceCarousel.contains(document.activeElement)
+    servicePointerOver
   ) return;
 
   serviceTimer = window.setTimeout(() => {
@@ -120,7 +117,7 @@ function setServiceRotationPaused(paused) {
   scheduleServiceAdvance();
 }
 
-function showService(index, { manual = false, announce = false } = {}) {
+function showService(index, { announce = false } = {}) {
   activeService = (index + serviceSlides.length) % serviceSlides.length;
   serviceSlides.forEach((slide, slideIndex) => {
     const isActive = slideIndex === activeService;
@@ -140,7 +137,7 @@ function showService(index, { manual = false, announce = false } = {}) {
   if (announce) {
     serviceAnnouncement.textContent = `Service ${activeService + 1} of ${serviceSlides.length}: ${serviceSlides[activeService].querySelector("h3").textContent}`;
   }
-  if (manual) setServiceRotationPaused(true);
+  scheduleServiceAdvance();
 }
 
 serviceList.classList.add("is-carousel");
@@ -152,10 +149,10 @@ showService(Math.max(0, serviceSlides.findIndex((slide) => `#${slide.id}` === wi
 updateServiceRotationButton();
 
 serviceButtons.forEach((button, index) => {
-  button.addEventListener("click", () => showService(index, { manual: true, announce: true }));
+  button.addEventListener("click", () => showService(index, { announce: true }));
 });
-previousServiceButton.addEventListener("click", () => showService(activeService - 1, { manual: true, announce: true }));
-nextServiceButton.addEventListener("click", () => showService(activeService + 1, { manual: true, announce: true }));
+previousServiceButton.addEventListener("click", () => showService(activeService - 1, { announce: true }));
+nextServiceButton.addEventListener("click", () => showService(activeService + 1, { announce: true }));
 rotationButton.addEventListener("click", () => setServiceRotationPaused(!serviceRotationPaused));
 
 serviceViewport.addEventListener("pointerdown", (event) => {
@@ -166,28 +163,33 @@ serviceViewport.addEventListener("pointerup", (event) => {
   const swipeDistance = event.clientX - touchStartX;
   touchStartX = null;
   if (Math.abs(swipeDistance) < 48) return;
-  showService(activeService + (swipeDistance < 0 ? 1 : -1), { manual: true, announce: true });
+  showService(activeService + (swipeDistance < 0 ? 1 : -1), { announce: true });
 });
 serviceViewport.addEventListener("pointercancel", () => { touchStartX = null; });
 
-serviceCarousel.addEventListener("pointerenter", scheduleServiceAdvance);
-serviceCarousel.addEventListener("pointerleave", scheduleServiceAdvance);
+serviceCarousel.addEventListener("pointerenter", (event) => {
+  if (event.pointerType !== "mouse") return;
+  servicePointerOver = true;
+  scheduleServiceAdvance();
+});
+serviceCarousel.addEventListener("pointerleave", (event) => {
+  if (event.pointerType !== "mouse") return;
+  servicePointerOver = false;
+  scheduleServiceAdvance();
+});
 serviceCarousel.addEventListener("focusin", scheduleServiceAdvance);
 serviceCarousel.addEventListener("focusout", () => window.setTimeout(scheduleServiceAdvance, 0));
 document.addEventListener("visibilitychange", scheduleServiceAdvance);
-prefersReducedMotion.addEventListener("change", (event) => {
-  if (event.matches) setServiceRotationPaused(true);
-});
 
 document.querySelectorAll('a[href^="#"]').forEach((link) => {
   link.addEventListener("click", () => {
     const targetIndex = serviceSlides.findIndex((slide) => `#${slide.id}` === link.getAttribute("href"));
-    if (targetIndex !== -1) showService(targetIndex, { manual: true, announce: true });
+    if (targetIndex !== -1) showService(targetIndex, { announce: true });
   });
 });
 window.addEventListener("hashchange", () => {
   const targetIndex = serviceSlides.findIndex((slide) => `#${slide.id}` === window.location.hash);
-  if (targetIndex !== -1) showService(targetIndex, { manual: true, announce: true });
+  if (targetIndex !== -1) showService(targetIndex, { announce: true });
 });
 
 if ("IntersectionObserver" in window) {
