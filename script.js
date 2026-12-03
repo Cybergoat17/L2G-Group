@@ -63,6 +63,135 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((element) => element.classList.add("is-visible"));
 }
 
+const serviceCarousel = document.querySelector("#service-carousel");
+const serviceList = serviceCarousel.querySelector(".service-list");
+const serviceSlides = [...serviceList.querySelectorAll(".service-item")];
+const serviceButtons = [...serviceCarousel.querySelectorAll(".service-pagination button")];
+const servicePosition = serviceCarousel.querySelector(".service-position");
+const serviceAnnouncement = serviceCarousel.querySelector("#service-announcement");
+const previousServiceButton = serviceCarousel.querySelector(".service-previous");
+const nextServiceButton = serviceCarousel.querySelector(".service-next");
+const rotationButton = serviceCarousel.querySelector(".service-rotation");
+const serviceViewport = serviceCarousel.querySelector(".service-viewport");
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let activeService = 0;
+let serviceTimer;
+let serviceCarouselVisible = false;
+let serviceRotationPaused = prefersReducedMotion.matches;
+let touchStartX = null;
+
+function updateServiceRotationButton() {
+  rotationButton.setAttribute("aria-pressed", String(serviceRotationPaused));
+  rotationButton.setAttribute(
+    "aria-label",
+    serviceRotationPaused ? "Resume automatic service advance" : "Pause automatic service advance",
+  );
+  rotationButton.querySelector("span").textContent = serviceRotationPaused ? "▶" : "Ⅱ";
+}
+
+function scheduleServiceAdvance() {
+  window.clearTimeout(serviceTimer);
+  if (
+    serviceRotationPaused ||
+    !serviceCarouselVisible ||
+    document.hidden ||
+    serviceCarousel.matches(":hover") ||
+    serviceCarousel.contains(document.activeElement)
+  ) return;
+
+  serviceTimer = window.setTimeout(() => {
+    showService(activeService + 1);
+    scheduleServiceAdvance();
+  }, 24000);
+}
+
+function setServiceRotationPaused(paused) {
+  serviceRotationPaused = paused;
+  updateServiceRotationButton();
+  scheduleServiceAdvance();
+}
+
+function showService(index, { manual = false, announce = false } = {}) {
+  activeService = (index + serviceSlides.length) % serviceSlides.length;
+  serviceSlides.forEach((slide, slideIndex) => {
+    const isActive = slideIndex === activeService;
+    slide.hidden = !isActive;
+    slide.inert = !isActive;
+    slide.setAttribute("aria-hidden", String(!isActive));
+    slide.setAttribute("aria-label", `${slideIndex + 1} of ${serviceSlides.length}: ${slide.querySelector("h3").textContent}`);
+    slide.classList.toggle("is-visible", isActive);
+  });
+  serviceButtons.forEach((button, buttonIndex) => {
+    if (buttonIndex === activeService) button.setAttribute("aria-current", "true");
+    else button.removeAttribute("aria-current");
+  });
+
+  const displayIndex = String(activeService + 1).padStart(2, "0");
+  servicePosition.firstChild.textContent = displayIndex + " ";
+  if (announce) {
+    serviceAnnouncement.textContent = `Service ${activeService + 1} of ${serviceSlides.length}: ${serviceSlides[activeService].querySelector("h3").textContent}`;
+  }
+  if (manual) setServiceRotationPaused(true);
+}
+
+serviceList.classList.add("is-carousel");
+serviceSlides.forEach((slide) => {
+  slide.setAttribute("role", "group");
+  slide.setAttribute("aria-roledescription", "slide");
+});
+showService(Math.max(0, serviceSlides.findIndex((slide) => `#${slide.id}` === window.location.hash)));
+updateServiceRotationButton();
+
+serviceButtons.forEach((button, index) => {
+  button.addEventListener("click", () => showService(index, { manual: true, announce: true }));
+});
+previousServiceButton.addEventListener("click", () => showService(activeService - 1, { manual: true, announce: true }));
+nextServiceButton.addEventListener("click", () => showService(activeService + 1, { manual: true, announce: true }));
+rotationButton.addEventListener("click", () => setServiceRotationPaused(!serviceRotationPaused));
+
+serviceViewport.addEventListener("pointerdown", (event) => {
+  touchStartX = event.pointerType === "touch" ? event.clientX : null;
+});
+serviceViewport.addEventListener("pointerup", (event) => {
+  if (touchStartX === null) return;
+  const swipeDistance = event.clientX - touchStartX;
+  touchStartX = null;
+  if (Math.abs(swipeDistance) < 48) return;
+  showService(activeService + (swipeDistance < 0 ? 1 : -1), { manual: true, announce: true });
+});
+serviceViewport.addEventListener("pointercancel", () => { touchStartX = null; });
+
+serviceCarousel.addEventListener("pointerenter", scheduleServiceAdvance);
+serviceCarousel.addEventListener("pointerleave", scheduleServiceAdvance);
+serviceCarousel.addEventListener("focusin", scheduleServiceAdvance);
+serviceCarousel.addEventListener("focusout", () => window.setTimeout(scheduleServiceAdvance, 0));
+document.addEventListener("visibilitychange", scheduleServiceAdvance);
+prefersReducedMotion.addEventListener("change", (event) => {
+  if (event.matches) setServiceRotationPaused(true);
+});
+
+document.querySelectorAll('a[href^="#"]').forEach((link) => {
+  link.addEventListener("click", () => {
+    const targetIndex = serviceSlides.findIndex((slide) => `#${slide.id}` === link.getAttribute("href"));
+    if (targetIndex !== -1) showService(targetIndex, { manual: true, announce: true });
+  });
+});
+window.addEventListener("hashchange", () => {
+  const targetIndex = serviceSlides.findIndex((slide) => `#${slide.id}` === window.location.hash);
+  if (targetIndex !== -1) showService(targetIndex, { manual: true, announce: true });
+});
+
+if ("IntersectionObserver" in window) {
+  const serviceVisibilityObserver = new IntersectionObserver(([entry]) => {
+    serviceCarouselVisible = entry.isIntersecting;
+    scheduleServiceAdvance();
+  }, { threshold: 0.1 });
+  serviceVisibilityObserver.observe(serviceCarousel);
+} else {
+  serviceCarouselVisible = true;
+  scheduleServiceAdvance();
+}
+
 const contactForm = document.querySelector("#contact-form");
 const formStatus = document.querySelector("#form-status");
 
