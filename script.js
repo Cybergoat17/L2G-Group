@@ -68,6 +68,7 @@ const serviceList = serviceCarousel.querySelector(".service-list");
 const serviceSlides = [...serviceList.querySelectorAll(".service-item")];
 const serviceButtons = [...serviceCarousel.querySelectorAll(".service-pagination button")];
 const servicePosition = serviceCarousel.querySelector(".service-position");
+const serviceAutoStatus = serviceCarousel.querySelector(".service-auto-status");
 const serviceAnnouncement = serviceCarousel.querySelector("#service-announcement");
 const previousServiceButton = serviceCarousel.querySelector(".service-previous");
 const nextServiceButton = serviceCarousel.querySelector(".service-next");
@@ -87,10 +88,18 @@ function updateServiceRotationButton() {
     serviceRotationPaused ? "Resume automatic service advance" : "Pause automatic service advance",
   );
   rotationButton.querySelector("span").textContent = serviceRotationPaused ? "▶" : "Ⅱ";
+  serviceAutoStatus.textContent = serviceRotationPaused
+    ? "PAUSED"
+    : serviceCarousel.matches(":hover")
+      ? "PAUSED · HOVER"
+      : serviceCarousel.contains(document.activeElement)
+        ? "PAUSED · FOCUS"
+        : "AUTO · 5 SEC";
 }
 
 function scheduleServiceAdvance() {
   window.clearTimeout(serviceTimer);
+  updateServiceRotationButton();
   if (
     serviceRotationPaused ||
     !serviceCarouselVisible ||
@@ -102,7 +111,7 @@ function scheduleServiceAdvance() {
   serviceTimer = window.setTimeout(() => {
     showService(activeService + 1);
     scheduleServiceAdvance();
-  }, 24000);
+  }, 5000);
 }
 
 function setServiceRotationPaused(paused) {
